@@ -1,0 +1,463 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); background: transparent; }
+
+  #app { max-width: 420px; margin: 0 auto; padding: 12px; }
+
+  .screen { display: none; flex-direction: column; gap: 16px; }
+  .screen.active { display: flex; }
+
+  .header { text-align: center; padding: 8px 0 4px; }
+  .header h1 { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .header p { font-size: 14px; color: var(--color-text-secondary); margin-top: 4px; }
+
+  .progress-bar-wrap { background: var(--color-background-secondary); border-radius: 999px; height: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: #1D9E75; border-radius: 999px; transition: width 0.5s ease; }
+
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--color-text-secondary); }
+
+  .items-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .item-card {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 14px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.1s;
+    position: relative;
+  }
+  .item-card:hover { border-color: var(--color-border-secondary); }
+  .item-card.found { border-color: #1D9E75; background: #E1F5EE; }
+  .item-card.found .item-emoji { opacity: 0.5; }
+  .item-card.active-scan { border-color: #378ADD; border-width: 2px; }
+  .item-emoji { font-size: 32px; display: block; margin-bottom: 6px; }
+  .item-name { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .item-hint { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+  .found-badge {
+    position: absolute; top: 6px; right: 6px;
+    background: #1D9E75; color: white;
+    border-radius: 50%; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 500;
+  }
+
+  .camera-panel {
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-lg);
+    border: 0.5px solid var(--color-border-tertiary);
+    overflow: hidden;
+    position: relative;
+  }
+  #video-el { width: 100%; display: block; max-height: 260px; object-fit: cover; background: #000; }
+  #canvas-el { display: none; }
+
+  .camera-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.6));
+    padding: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .scan-target { font-size: 12px; color: white; }
+  .scan-target strong { display: block; font-size: 14px; }
+
+  .snap-btn {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: white; border: 3px solid rgba(255,255,255,0.5);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; transition: transform 0.1s;
+    flex-shrink: 0;
+  }
+  .snap-btn:active { transform: scale(0.92); }
+  .snap-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .result-panel {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 14px 16px;
+    min-height: 72px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .result-icon { font-size: 28px; flex-shrink: 0; }
+  .result-text { font-size: 14px; color: var(--color-text-primary); line-height: 1.5; }
+  .result-text .result-label { font-weight: 500; display: block; }
+  .result-text .result-sub { font-size: 12px; color: var(--color-text-secondary); }
+
+  .status-badge {
+    display: inline-block; font-size: 12px; padding: 3px 10px;
+    border-radius: 999px; font-weight: 500;
+  }
+  .badge-success { background: #E1F5EE; color: #085041; }
+  .badge-fail { background: #FAECE7; color: #4A1B0C; }
+  .badge-loading { background: #E6F1FB; color: #042C53; }
+
+  .close-camera-btn {
+    background: none; border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md); padding: 8px 16px;
+    font-size: 13px; color: var(--color-text-secondary); cursor: pointer;
+    align-self: flex-start;
+  }
+
+  .no-camera-msg {
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px; text-align: center;
+    font-size: 13px; color: var(--color-text-secondary); line-height: 1.6;
+  }
+
+  .reward-screen-inner { text-align: center; padding: 24px 16px; }
+  .trophy { font-size: 72px; animation: pop 0.5s ease; }
+  @keyframes pop { 0%{transform:scale(0)} 70%{transform:scale(1.15)} 100%{transform:scale(1)} }
+  .reward-title { font-size: 22px; font-weight: 500; color: var(--color-text-primary); margin: 16px 0 8px; }
+  .reward-sub { font-size: 14px; color: var(--color-text-secondary); line-height: 1.6; }
+  .stars { font-size: 28px; letter-spacing: 4px; margin: 12px 0; }
+  .found-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 16px 0; }
+  .found-chip {
+    background: #E1F5EE; color: #085041;
+    font-size: 13px; font-weight: 500;
+    padding: 6px 14px; border-radius: 999px;
+  }
+  .play-again-btn {
+    background: #1D9E75; color: white;
+    border: none; border-radius: var(--border-radius-md);
+    padding: 12px 32px; font-size: 15px; font-weight: 500;
+    cursor: pointer; margin-top: 16px; width: 100%;
+    max-width: 280px;
+  }
+  .play-again-btn:active { opacity: 0.9; transform: scale(0.98); }
+
+  .mission-select-grid { display: grid; gap: 10px; }
+  .mission-card {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px; cursor: pointer;
+    display: flex; align-items: center; gap: 14px;
+    transition: border-color 0.2s;
+  }
+  .mission-card:hover { border-color: var(--color-border-secondary); }
+  .mission-icon { font-size: 36px; }
+  .mission-info h3 { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  .mission-info p { font-size: 12px; color: var(--color-text-secondary); margin-top: 3px; }
+
+  .snapped-preview {
+    width: 48px; height: 48px; border-radius: var(--border-radius-md);
+    object-fit: cover; flex-shrink: 0;
+  }
+
+  #api-note {
+    font-size: 11px; color: var(--color-text-tertiary); text-align: center;
+    padding: 6px; border-top: 0.5px solid var(--color-border-tertiary); margin-top: 4px;
+  }
+</style>
+
+<div id="app">
+  <h2 class="sr-only">Kids Nature Scavenger Hunt — use your camera to find items and collect stars!</h2>
+
+  <!-- Mission Select Screen -->
+  <div id="screen-select" class="screen active">
+    <div class="header">
+      <h1>Scavenger Hunt</h1>
+      <p>Pick a mission and snap photos to complete it!</p>
+    </div>
+    <div class="mission-select-grid" id="mission-list"></div>
+  </div>
+
+  <!-- Hunt Screen -->
+  <div id="screen-hunt" class="screen">
+    <div class="header">
+      <h1 id="hunt-title">Nature Hunt</h1>
+      <p id="hunt-desc"></p>
+    </div>
+    <div class="progress-label">
+      <span id="prog-text">0 of 5 found</span>
+      <span id="prog-pct">0%</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="prog-bar" style="width:0%"></div>
+    </div>
+
+    <div class="items-grid" id="items-grid"></div>
+
+    <div id="camera-section" style="display:none; flex-direction:column; gap:10px;">
+      <button class="close-camera-btn" id="close-cam-btn">← Back to list</button>
+      <div class="camera-panel">
+        <video id="video-el" autoplay playsinline muted></video>
+        <canvas id="canvas-el"></canvas>
+        <div class="camera-overlay">
+          <div class="scan-target">
+            <span>Looking for:</span>
+            <strong id="scan-target-name">—</strong>
+          </div>
+          <button class="snap-btn" id="snap-btn" title="Take photo">📷</button>
+        </div>
+      </div>
+      <div class="result-panel" id="result-panel">
+        <div class="result-icon" id="result-icon">🔍</div>
+        <div class="result-text">
+          <span class="result-label" id="result-label">Point camera at the item, then tap 📷</span>
+          <span class="result-sub" id="result-sub"></span>
+        </div>
+      </div>
+      <div id="api-note">Powered by Claude Vision AI</div>
+    </div>
+  </div>
+
+  <!-- Reward Screen -->
+  <div id="screen-reward" class="screen">
+    <div class="reward-screen-inner">
+      <div class="trophy" id="reward-trophy">🏆</div>
+      <div class="stars" id="reward-stars">⭐⭐⭐⭐⭐</div>
+      <div class="reward-title" id="reward-title">Mission Complete!</div>
+      <div class="reward-sub" id="reward-sub">Amazing work, explorer!</div>
+      <div class="found-list" id="found-chips"></div>
+      <button class="play-again-btn" id="play-again-btn">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MISSIONS = [
+  {
+    id: "nature",
+    icon: "🌿",
+    title: "Nature Explorer",
+    desc: "Find 5 plants or natural things outside",
+    items: [
+      { name: "Flower",      hint: "Any blooming flower", emoji: "🌸", keywords: ["flower","blossom","bloom","petal","rose","daisy","sunflower","lily","tulip","marigold","hibiscus"] },
+      { name: "Leaf",        hint: "A green or colourful leaf", emoji: "🍃", keywords: ["leaf","leaves","foliage","plant","tree","shrub","branch"] },
+      { name: "Tree",        hint: "A tall tree with a trunk", emoji: "🌳", keywords: ["tree","trunk","bark","palm","oak","pine","coconut","mango","banyan"] },
+      { name: "Grass",       hint: "Green grass on the ground", emoji: "🌱", keywords: ["grass","lawn","grass blade","lawn","turf","garden"] },
+      { name: "Sky / Cloud", hint: "Blue sky or fluffy cloud", emoji: "☁️", keywords: ["sky","cloud","blue sky","clouds","sun","sunlight","overcast"] },
+    ]
+  },
+  {
+    id: "home",
+    icon: "🏠",
+    title: "Home Detective",
+    desc: "Spot 5 electrical devices at home",
+    items: [
+      { name: "Phone",       hint: "A smartphone or tablet", emoji: "📱", keywords: ["phone","smartphone","mobile","tablet","device","screen","iphone","android"] },
+      { name: "Lamp",        hint: "A light bulb or lamp", emoji: "💡", keywords: ["lamp","light","bulb","tube light","LED","ceiling light","lantern","torch","flashlight"] },
+      { name: "Fan",         hint: "Ceiling or table fan", emoji: "🌀", keywords: ["fan","ceiling fan","table fan","air conditioner","AC","cooler","blower"] },
+      { name: "TV",          hint: "A television or monitor", emoji: "📺", keywords: ["television","TV","monitor","screen","display"] },
+      { name: "Charger",     hint: "A plug or power socket", emoji: "🔌", keywords: ["charger","plug","socket","outlet","wire","cable","cord","adapter","power strip"] },
+    ]
+  },
+  {
+    id: "colours",
+    icon: "🎨",
+    title: "Colour Quest",
+    desc: "Find objects of 5 different colours",
+    items: [
+      { name: "Something Red",    hint: "Any red-coloured object", emoji: "🔴", keywords: ["red","crimson","scarlet","maroon","ruby","cherry","tomato"] },
+      { name: "Something Yellow", hint: "Bright yellow item", emoji: "🟡", keywords: ["yellow","golden","gold","lemon","amber","mustard"] },
+      { name: "Something Blue",   hint: "Blue object or surface", emoji: "🔵", keywords: ["blue","navy","sky blue","turquoise","indigo","azure","cobalt"] },
+      { name: "Something Green",  hint: "Green plant or object", emoji: "🟢", keywords: ["green","lime","emerald","olive","jade","mint","forest green"] },
+      { name: "Something White",  hint: "White or very light item", emoji: "⚪", keywords: ["white","ivory","cream","pale","light","bright","snow white"] },
+    ]
+  },
+];
+
+let currentMission = null;
+let foundItems = [];
+let stream = null;
+let activeItemIdx = null;
+let isAnalysing = false;
+let snappedDataUrl = null;
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function buildMissionList() {
+  const el = document.getElementById('mission-list');
+  el.innerHTML = MISSIONS.map((m,i) => `
+    <div class="mission-card" onclick="startMission(${i})">
+      <div class="mission-icon">${m.icon}</div>
+      <div class="mission-info">
+        <h3>${m.title}</h3>
+        <p>${m.desc}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function startMission(idx) {
+  currentMission = MISSIONS[idx];
+  foundItems = [];
+  activeItemIdx = null;
+  document.getElementById('hunt-title').textContent = currentMission.icon + ' ' + currentMission.title;
+  document.getElementById('hunt-desc').textContent = currentMission.desc;
+  buildItemGrid();
+  updateProgress();
+  closeCameraView();
+  show('screen-hunt');
+}
+
+function buildItemGrid() {
+  const grid = document.getElementById('items-grid');
+  grid.innerHTML = currentMission.items.map((item, i) => `
+    <div class="item-card ${foundItems.includes(i) ? 'found' : ''}" id="item-card-${i}" onclick="openCamera(${i})">
+      ${foundItems.includes(i) ? '<div class="found-badge">✓</div>' : ''}
+      <span class="item-emoji">${item.emoji}</span>
+      <div class="item-name">${item.name}</div>
+      <div class="item-hint">${item.hint}</div>
+    </div>
+  `).join('');
+}
+
+function updateProgress() {
+  const n = foundItems.length;
+  const total = currentMission.items.length;
+  const pct = Math.round((n / total) * 100);
+  document.getElementById('prog-text').textContent = n + ' of ' + total + ' found';
+  document.getElementById('prog-pct').textContent = pct + '%';
+  document.getElementById('prog-bar').style.width = pct + '%';
+  if (n === total) setTimeout(showReward, 600);
+}
+
+async function openCamera(idx) {
+  if (foundItems.includes(idx)) return;
+  activeItemIdx = idx;
+  const item = currentMission.items[idx];
+  document.getElementById('scan-target-name').textContent = item.name;
+  document.getElementById('camera-section').style.display = 'flex';
+  document.getElementById('items-grid').style.display = 'none';
+  resetResult();
+
+  document.querySelectorAll('.item-card').forEach((c,i) => c.classList.toggle('active-scan', i === idx));
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    document.getElementById('video-el').srcObject = stream;
+  } catch(e) {
+    document.getElementById('video-el').style.display = 'none';
+    document.getElementById('camera-section').insertAdjacentHTML('afterbegin',
+      '<div class="no-camera-msg">Camera not available in this browser or permission was denied.<br><br>On mobile, open this in your device browser (Safari/Chrome) and allow camera access.</div>'
+    );
+  }
+}
+
+function closeCameraView() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('camera-section').style.display = 'none';
+  document.getElementById('items-grid').style.display = 'grid';
+  document.getElementById('video-el').style.display = 'block';
+  activeItemIdx = null;
+}
+
+document.getElementById('close-cam-btn').addEventListener('click', closeCameraView);
+
+function resetResult() {
+  document.getElementById('result-icon').textContent = '🔍';
+  document.getElementById('result-label').textContent = 'Point camera at the item, then tap 📷';
+  document.getElementById('result-sub').textContent = '';
+  snappedDataUrl = null;
+}
+
+document.getElementById('snap-btn').addEventListener('click', async () => {
+  if (isAnalysing || activeItemIdx === null) return;
+  const video = document.getElementById('video-el');
+  const canvas = document.getElementById('canvas-el');
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  snappedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+  await analyseImage(snappedDataUrl, activeItemIdx);
+});
+
+async function analyseImage(dataUrl, itemIdx) {
+  isAnalysing = true;
+  const btn = document.getElementById('snap-btn');
+  btn.disabled = true;
+
+  const item = currentMission.items[itemIdx];
+  const resultIcon = document.getElementById('result-icon');
+  const resultLabel = document.getElementById('result-label');
+  const resultSub = document.getElementById('result-sub');
+
+  resultIcon.textContent = '⏳';
+  resultLabel.innerHTML = '<span class="status-badge badge-loading">Analysing photo...</span>';
+  resultSub.textContent = 'Claude is looking at your photo';
+
+  const base64 = dataUrl.split(',')[1];
+  const prompt = `You are a fun children's learning assistant. A child has taken a photo trying to find: "${item.name}" (${item.hint}).
+
+Look at the image carefully. Does it clearly show "${item.name}" or something very similar to these keywords: ${item.keywords.join(', ')}?
+
+Respond in this exact JSON format only (no markdown, no explanation outside JSON):
+{"found": true/false, "what_i_see": "one short sentence describing what you see in the image", "encouragement": "a fun 1-sentence message for a child (excited if found, encouraging if not found)"}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 200,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64 } },
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
+
+    const data = await resp.json();
+    const text = data.content?.map(c => c.text || '').join('') || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    if (parsed.found) {
+      resultIcon.textContent = '🎉';
+      resultLabel.innerHTML = `<span class="status-badge badge-success">Found it!</span>`;
+      resultSub.textContent = parsed.encouragement;
+      foundItems.push(itemIdx);
+      buildItemGrid();
+      updateProgress();
+      setTimeout(() => closeCameraView(), 2200);
+    } else {
+      resultIcon.textContent = '🔄';
+      resultLabel.innerHTML = `<span class="status-badge badge-fail">Not quite!</span>`;
+      resultSub.textContent = parsed.encouragement + ' I see: ' + parsed.what_i_see;
+    }
+  } catch(err) {
+    resultIcon.textContent = '⚠️';
+    resultLabel.innerHTML = '<span class="status-badge badge-fail">Could not analyse</span>';
+    resultSub.textContent = 'Check your connection and try again.';
+  }
+
+  isAnalysing = false;
+  btn.disabled = false;
+}
+
+function showReward() {
+  const trophies = ['🥇', '🏆', '🌟', '🎖️', '👑'];
+  const trophy = trophies[Math.floor(Math.random() * trophies.length)];
+  document.getElementById('reward-trophy').textContent = trophy;
+  document.getElementById('reward-title').textContent = currentMission.title + ' Complete!';
+  document.getElementById('reward-sub').textContent =
+    'You found all ' + currentMission.items.length + ' items. You\'re an amazing explorer!';
+
+  const chips = document.getElementById('found-chips');
+  chips.innerHTML = currentMission.items.map(i =>
+    `<div class="found-chip">${i.emoji} ${i.name}</div>`
+  ).join('');
+
+  show('screen-reward');
+}
+
+document.getElementById('play-again-btn').addEventListener('click', () => {
+  closeCameraView();
+  buildMissionList();
+  show('screen-select');
+});
+
+buildMissionList();
+</script>
